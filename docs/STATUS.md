@@ -1,0 +1,57 @@
+# Status
+
+## 현재 단계
+Phase 0 — 프로젝트 skeleton 및 실행 가능한 진단/fixture CLI 준비 완료.
+Phase 1 — WAV 분석, 음색 손실, JSON CLI 및 합성 신호 검증 완료.
+Phase 2 — 로컬 VST3 경로 없이 가능한 호스트, 렌더 워커, CLI와 mock 검증 완료. 실제 VST3 완료 조건은 **BLOCKED**.
+
+## Next task
+승인된 로컬 VST3 경로가 제공되면 [Phase 2 — VST Host](tasks/02-vst-host.md)의 실제 호환성 테스트를 실행한다.
+`inspect-vst`에서 노출된 연속형 파라미터를 확인하고, 두 설정의 렌더 차이와 같은 설정의 반복 편차를 측정한다.
+
+## 검증 및 환경
+- 목표 환경: Windows 64-bit / Python 3.11.
+- 현재 검증 환경: Windows AMD64, OS 빌드 10.0.26300.0.
+- Phase 1과 Phase 2 검증 당시에는 Git 메타데이터가 없었다. 이후 로컬 Git 저장소를 초기화했다.
+- 실제 VST3 경로와 VST 연동 검증은 Phase 2에 남아 있다.
+
+## Decisions
+- Python prototype 우선, native C++/JUCE는 필요성 검증 후.
+- Pedalboard는 후보 호스트이며 실제 plugin compatibility를 가정하지 않음.
+- 오디오 엔진은 기본 패키지와 optional extras로 분리해서 환경 테스트 및 개발 시작이 쉬움.
+- MVP는 링크 대신 직접 제공된 WAV, 단일 VST3, 3~5개 파라미터.
+- 실험 기록에서 score는 손실값으로만 표시하며 검증되지 않은 정확도 수치 사용 금지.
+
+## 실제 Phase 0 검증 (2026-12-29)
+- Linux x86_64, Python 3.12.16, setuptools 84.2.1.
+- `PYTHONPATH=src python -m unittest discover -s tests -v`: 5/5 passed.
+- 임시 venv에서 `pip install --no-build-isolation --no-deps -e .`: 성공.
+- 설치된 `tonematch --version`: 0.1.0.
+- `tonematch doctor --json`: 정상 (numpy 2.3.5, scipy 1.17.0 검출; librosa/soundfile/pedalboard/optuna/pytest 미설치).
+- `tonematch make-fixtures --output <temporary-dir>`: 4개 측정 WAV와 manifest.json 정상 생성.
+- 설치된 임시 venv에서 `python -m unittest discover -s tests -v`: 5/5 passed.
+- Windows bootstrap, optional extras, 실제 VST 로드/렌더는 미검증. 해당 환경에서 확인 필요.
+
+## 실제 Phase 1 검증 (2026-12-29)
+
+- 변경 전 기본 환경은 Python 3.13.1로 `$env:PYTHONPATH='src'; py -m tonematch doctor --json`에서 지원 범위 밖(종료 코드 1)으로 확인됐다. `py -m unittest discover -s tests -v`의 기존 5개 테스트는 통과했다.
+- Windows AMD64 / Python 3.11.18의 프로젝트 `.venv`에서 `.\.venv\Scripts\python.exe -m pip install -e ".[analysis,dev]"`와 `.\.venv\Scripts\python.exe -m pip check` 성공. NumPy 2.4.6, SciPy 1.17.1, Librosa 0.11.0, Numba 0.68.1, SoundFile 0.14.0, pytest 9.2.0을 사용했다.
+- `.\.venv\Scripts\python.exe -m tonematch doctor --json` 정상 종료. 같은 실행 파일로 `-m unittest discover -s tests -v`와 `-m pytest -q`를 실행해 각각 13개가 통과했다. 미설치 extras 상태의 Python 3.13에서도 기존 5개 테스트가 통과했고 분석 테스트 모듈은 건너뛰었다.
+- Windows AMD64 / Python 3.12.16의 새 임시 가상환경에서도 `python -m pip install -e ".[analysis,dev]"`, `python -m pip check`, `python -m tonematch doctor --json` 성공. `python -m unittest discover -s tests -v`와 `python -m pytest -q`는 각각 13개가 통과했다. SciPy 1.18.1을 사용했고 나머지 분석 패키지와 pytest 버전은 3.11 환경과 같았다.
+- 3.12 초기 시도에서 오래된 Numba와 NumPy 2.6 조합이 Librosa 기능 호출 중 실패했다. 분석 extra에 Numba 0.61.2 하한과 NumPy 2.5 미만 상한을 명시한 뒤 새 환경에서 위 결과를 확인했다.
+- 동일 환경에서 `python -m tonematch make-fixtures --output <temp>/fixtures`, `python -m tonematch analyze --audio <raw.wav> --output <analysis.json>`, `python -m tonematch compare --reference <raw.wav> --candidate <wav> --output <comparison.json>`을 실행했다. `raw → raw`의 음색 손실은 0, `raw → target`은 0.75594, `raw → quiet`는 0.00000977이었다. `raw → quiet`의 RMS 레벨 차이는 −12.0412 dB였다.
+- 축·dtype·공식 API 확인 및 합성 WAV 검증에 [SoundFile](https://python-soundfile.readthedocs.io/en/latest/), [SciPy resample_poly](https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.resample_poly.html), [SciPy rfft](https://docs.scipy.org/doc/scipy/reference/generated/scipy.fft.rfft.html), [NumPy window view](https://numpy.org/doc/stable/reference/generated/numpy.lib.stride_tricks.sliding_window_view.html), [Librosa mel](https://librosa.org/doc/0.11.0/generated/librosa.filters.mel.html), [Librosa MFCC](https://librosa.org/doc/0.11.0/generated/librosa.feature.mfcc.html)을 참고했다.
+
+## Phase 1 설정과 한계
+
+- 기본 설정은 44.1 kHz, FFT 2,048, hop 512, mel 40개, MFCC 13개, 상대 RMS 게이트 −60 dB, 전력 바닥값 1e-12, rolloff 85%이다. 44.1/48 kHz mono/stereo, 길이가 다른 입력, 역위상 stereo, 잘린 WAV, 짧은 입력, 전 구간 디지털 무음과 NaN/Inf를 테스트했다.
+- 시간 요약은 입력 길이와 무관하게 비교할 수 있다. 연주·피치·편집 차이도 특징에 반영되며 시간 정렬 및 청감 유사도는 별도 실험이 필요하다. 신호 자체가 매우 작은 경우에는 상대 게이트가 노이즈를 유효 신호로 볼 수 있다.
+- 후보의 RMS 레벨 차이는 dB로 따로 보고한다. 풀스케일 근접 비율은 출력 위험 지표로 쓰며 과거 클리핑 이력은 판별할 수 없다. 가중치와 척도의 정의는 [ARCHITECTURE.md](ARCHITECTURE.md), 합성 검증 기준은 [VALIDATION.md](VALIDATION.md)에 기록했다.
+
+## 실제 Phase 2 검증 (2026-12-29)
+
+- Windows AMD64 / Python 3.11.18과 3.12.16에서 `python -m pip install -e ".[analysis,vst,dev]"` 성공. 두 환경 모두 `python -m pip check`와 `python -m tonematch doctor --json` 정상 종료. Pedalboard 0.9.26을 설치했고 실제 클래스의 속성 및 호출 시그니처를 확인했다. 3.11에서 내장 Gain 프로세서의 48 kHz stereo float32 처리와 −6 dB gain을 확인했다. [Pedalboard API](https://spotify.github.io/pedalboard/reference/pedalboard.html)
+- 변경 전 Phase 1 테스트 세트는 13개였다. 변경 후 두 가상환경에서 `python -m unittest discover -s tests -v` 23개 통과, `python -m pytest -q` 23개 통과 및 실제 VST opt-in 1개 건너뜀.
+- `inspect-vst`의 식별자·버전·파라미터 JSON, 파일·번들 경로 검증, `render`의 raw 프리셋과 `--dry-run`, 32-bit float WAV 저장을 구현했다. mock에서 A→B→A 및 빈 프리셋의 초기 상태 복원을 확인했다.
+- 타임아웃, 비정상 종료, 응답 누락, 로드 실패, 잘못된 파라미터, 출력 충돌, 빈·무음·비유한 출력 처리와 실패한 워커의 임시 파일 정리를 검증했다.
+- 실제 VST3 로드, 파라미터 변경에 따른 파형 차이, 동일 설정 반복 편차는 승인된 경로가 없어 **BLOCKED**다. 채널 호환성, 플러그인 레이턴시 및 tail 동작도 실제 플러그인으로 확인한다. opt-in 실행 방법은 [VALIDATION.md](VALIDATION.md)에 있다.

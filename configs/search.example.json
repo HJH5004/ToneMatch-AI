@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "note": "Phase 3의 설계 예시. 아래 파라미터 키/범위는 가상값이므로 inspect-vst 출력에 맞게 변경.",
+  "parameters": [
+    {"name": "gain", "type": "float", "low": 0.0, "high": 10.0},
+    {"name": "bass", "type": "float", "low": 0.0, "high": 10.0},
+    {"name": "mid", "type": "float", "low": 0.0, "high": 10.0},
+    {"name": "treble", "type": "float", "low": 0.0, "high": 10.0}
+  ]
+}

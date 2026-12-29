@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tonematch-ai"
+version = "0.1.0"
+description = "Local reference-tone matching engine for user-owned VST3 effects"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+dependencies = []
+
+[project.optional-dependencies]
+analysis = [
+    "numpy>=1.26,<2.5",
+    "scipy>=1.11,<2",
+    "librosa>=0.10,<1",
+    "numba>=0.61.2",
+    "soundfile>=0.12,<1",
+]
+vst = ["numpy>=1.26,<2.5", "soundfile>=0.12,<1", "pedalboard>=0.9.12,<1"]
+optimizer = ["optuna>=3.6,<5"]
+dev = ["pytest>=8,<10"]
+
+[project.scripts]
+tonematch = "tonematch.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = ["vst_integration: opt-in tests requiring an explicitly configured local VST3"]
