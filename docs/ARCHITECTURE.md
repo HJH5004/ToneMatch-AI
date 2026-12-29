@@ -68,18 +68,18 @@ FeatureSet은 고정된 설정 및 집계 방식으로 비교한다.
 ## VST host 계약
 - `inspect-vst`는 명시적으로 지정한 로컬 VST3 파일 또는 번들의 이름, Pedalboard 식별자, 플러그인 버전과 노출된 파라미터를 반환한다. 표시 타입과 범위는 Pedalboard의 추정치다. raw 설정은 [0, 1] 숫자로 받으며 적용 후 다시 읽어 값의 변경이나 양자화를 검출한다.
 - `render`는 실행마다 새 워커에서 플러그인을 로드한다. 로드 직후의 바이너리 상태를 메모리에 보관하고 DSP 초기화, 초기 상태 복원, raw 설정 적용 순서로 렌더를 시작한다. 결과 JSON에는 초기 상태의 SHA-256과 적용한 raw·표시 값, 플러그인과 Pedalboard 버전, 경과 시간을 기록한다.
-- 입력 샘플레이트, mono/stereo 채널 배열, 입력 레벨을 유지한다. Pedalboard가 채널 방향을 결정할 수 있도록 입력 프레임 수가 채널 수보다 커야 한다. 처리 버퍼는 8,192 프레임이며 결과는 동일 길이의 float32 WAV다.
+- 입력 샘플레이트와 레벨을 유지한다. 채널 배열은 원본을 사용하며 `--dual-mono`를 지정한 mono 입력은 양 채널에 동일한 샘플을 전달한다. Pedalboard가 채널 방향을 결정할 수 있도록 입력 프레임 수가 처리 채널 수보다 커야 한다. 처리 버퍼는 8,192 프레임이며 결과는 동일 길이의 float32 WAV다.
+- `--initial-preset`은 사용자 지정 `.vstpreset`을 읽어서 플러그인 초기 상태로 사용한다. `match`는 프리셋과 입력 WAV를 임시 복사해 전체 실행 동안 고정하며 `run.json`에 해시를 기록한다.
 - 레이턴시 보정은 Pedalboard에 맡기며 플러그인이 보고한 샘플 수는 정보용으로 기록한다. 출력 길이가 입력과 다르면 오류로 처리하고, 딜레이나 리버브 tail을 위한 추가 무음은 붙이지 않는다. 출력 피크 및 풀스케일 이상 비율을 기록한다.
 - 워커 시간 제한은 기본 60초이며 `--timeout`으로 변경할 수 있다. 비정상 종료와 타임아웃은 별도 오류 코드로 반환한다. 임시 WAV가 생성되고 워커가 정상 종료한 뒤에만 최종 파일을 새로 만든다. 워커는 호출 프로세스와 격리되며 OS 파일 권한은 현재 사용자와 같다.
 - 실제 플러그인의 호환성, 지연 보고값의 정확성, 반복 렌더 편차는 승인된 로컬 플러그인으로 검증한다.
 
 ## 최적화
-- single plugin / 3~5 selected parameters / sequential trials.
-- reference feature는 캐싱. 초기 설정 baseline 평가를 포함하고 비교한다.
-- Optuna sampler seed 지정. 동일 환경/플러그인이어도 비결정적 DSP에서는 완전 재현을 보장하지 않는다.
-- 각 trial: candidate → state restore → render → invalid check → feature extraction → loss.
-- 전체 실패 시 best 결과를 허위 생성하지 않는다.
-- 취소 시 이미 완료된 baseline/trial 기록 보존. 부분 결과의 상태를 run.json에 표시한다.
+- `match`는 노출된 키 중 3~5개를 선택하고 Optuna의 seed 지정 TPE sampler로 순차 탐색한다. [Optuna Ask-and-Tell](https://optuna.readthedocs.io/en/v4.9.0/tutorial/20_recipes/009_ask_and_tell.html)
+- manifest의 `float`는 `low`/`high`가 0~1인 연속 raw 범위, `int`는 `low`부터 `high`까지의 정수 각각에 대응하는 `raw_values`, `choice`는 raw 숫자의 `choices`다. 선택적 `baseline_raw_parameters`는 첫 평가값이며, 탐색 중 선택되지 않은 항목의 고정값으로도 사용한다.
+- reference 특징은 한 번 계산한다. 총 trial 예산에는 baseline이 포함된다. baseline은 탐색 범위를 벗어날 수 있고 최종 결과의 후보로 유지된다. TPE는 이후 탐색에서 얻은 손실을 학습한다.
+- 각 trial은 새 워커에서 초기 상태를 복원한다. 플러그인 식별자·버전이나 초기 상태 해시가 달라진 렌더, 풀스케일에 닿은 출력, 비정상 출력은 유효 후보에서 제외한다.
+- CSV와 `run.json`은 trial마다 갱신한다. 취소 시 평가한 baseline과 유효 후보를 보존한다. 모든 탐색 후보가 실패하면 baseline과 오류를 남긴다. 최종 `run.json`은 완료, 일부 실패, 실패 또는 취소 상태를 기록한다.
 
 ## 산출물 계약
 | 파일 | 정보 |

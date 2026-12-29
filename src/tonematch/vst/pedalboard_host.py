@@ -51,13 +51,20 @@ class PedalboardHost:
             raise VstError("state_failed", f"Cannot capture initial VST3 state: {exc}") from exc
 
     @classmethod
-    def load(cls, path: Path, plugin_name: str | None = None) -> PedalboardHost:
+    def load(
+        cls, path: Path, plugin_name: str | None = None, initial_preset: Path | None = None,
+    ) -> PedalboardHost:
         try:
             plugin = pedalboard.load_plugin(str(path), plugin_name=plugin_name)
         except (ImportError, OSError, RuntimeError, ValueError) as exc:
             raise VstError("load_failed", f"Cannot load VST3 {path}: {exc}") from exc
         if not isinstance(plugin, pedalboard.VST3Plugin):
             raise VstError("unsupported_plugin", "Pedalboard did not load a VST3 plugin.")
+        if initial_preset is not None:
+            try:
+                plugin.load_preset(str(initial_preset))
+            except (OSError, RuntimeError, ValueError) as exc:
+                raise VstError("preset_load_failed", f"Cannot load initial VST3 preset: {exc}") from exc
         info = PluginInfo(
             str(path), plugin.identifier, plugin.name, plugin.version,
             plugin.manufacturer_name, pedalboard.__version__,

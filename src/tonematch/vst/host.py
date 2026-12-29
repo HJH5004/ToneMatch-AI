@@ -31,6 +31,12 @@ def validate_vst_path(path: Path) -> Path:
     return resolved
 
 
+def validate_initial_preset(path: Path) -> Path:
+    if path.suffix.lower() != ".vstpreset" or not path.is_file():
+        raise VstError("invalid_initial_preset", f"Expected an existing .vstpreset file: {path}")
+    return path.absolute()
+
+
 def _run_worker(request: dict, workdir: Path, timeout: float) -> dict:
     if not isfinite(timeout) or timeout <= 0:
         raise VstError("invalid_timeout", "Timeout must be a finite positive number of seconds.")
@@ -73,11 +79,14 @@ def _run_worker(request: dict, workdir: Path, timeout: float) -> dict:
 
 def inspect_vst(
     vst: Path, *, plugin_name: str | None = None, timeout: float = DEFAULT_TIMEOUT,
+    initial_preset: Path | None = None,
 ) -> dict:
     plugin = validate_vst_path(vst)
+    preset = str(validate_initial_preset(initial_preset)) if initial_preset is not None else None
     with TemporaryDirectory(prefix="tonematch-vst-") as directory:
         return _run_worker(
-            {"command": "inspect", "vst": str(plugin), "plugin_name": plugin_name},
+            {"command": "inspect", "vst": str(plugin), "plugin_name": plugin_name,
+             "initial_preset": preset},
             Path(directory), timeout,
         )
 
@@ -91,8 +100,11 @@ def render_vst(
     plugin_name: str | None = None,
     timeout: float = DEFAULT_TIMEOUT,
     dry_run: bool = False,
+    initial_preset: Path | None = None,
+    dual_mono: bool = False,
 ) -> dict:
     plugin = validate_vst_path(vst)
+    native_preset = str(validate_initial_preset(initial_preset)) if initial_preset is not None else None
     if output.suffix.lower() != ".wav" or output.resolve().is_relative_to(plugin):
         raise VstError("invalid_output_path", "Choose a WAV output path outside the VST3 bundle.")
     if output.exists() or output.is_symlink():
@@ -100,7 +112,8 @@ def render_vst(
     request = {
         "command": "dry-run" if dry_run else "render",
         "vst": str(plugin), "plugin_name": plugin_name, "input": str(input_path.absolute()),
-        "raw_parameters": read_preset(preset),
+        "raw_parameters": read_preset(preset), "initial_preset": native_preset,
+        "dual_mono": dual_mono,
     }
     with TemporaryDirectory(prefix="tonematch-vst-") as directory:
         workdir = Path(directory)

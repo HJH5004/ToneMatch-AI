@@ -4,9 +4,10 @@
 Phase 0 — 프로젝트 skeleton 및 실행 가능한 진단/fixture CLI 준비 완료.
 Phase 1 — WAV 분석, 음색 손실, JSON CLI 및 합성 신호 검증 완료.
 Phase 2 — Windows에서 TH3와 Helix Native의 실제 파라미터 변경 및 반복 렌더 검증 완료.
+Phase 3 — `match`, 탐색 기록, 재렌더 구현 완료. TH3 100회 통제 실험 완료. Helix Native 100회 통제 실험 진행 중.
 
 ## Next task
-[Phase 3 — Tone Optimization](tasks/03-tone-optimization.md)의 `match` CLI와 실제 TH3 100회 통제 실험을 진행한다.
+Helix Native 100회 실험을 마친 뒤, 같은 seed의 18회 결과와 최적 프리셋 재렌더를 확인한다.
 
 ## 검증 및 환경
 - 목표 환경: Windows 64-bit / Python 3.11.
@@ -55,3 +56,10 @@ Phase 2 — Windows에서 TH3와 Helix Native의 실제 파라미터 변경 및 
 - Windows 표준 VST3 폴더에서 Melodyne, Helix Native (x64), TH3-64를 발견했다. TH3 3.4.10과 Helix Native 1.91.0의 `inspect-vst` 메타데이터 조회에 성공했다.
 - Python 3.11.18에서 `python -m pytest -q -m vst_integration`을 플러그인별로 실행해 각각 1개 통과했다. TH3는 mono 및 `master_high` raw 0.15/0.55, Helix는 stereo 및 `master_input_level_db` raw 0.78/0.86으로 검증했다. 이 환경에서 Helix Native의 mono 요청은 2채널 입출력이 필요하다는 구조화된 처리 오류를 반환했다.
 - TH3 추가 실험에서 동일 설정의 mono 파형은 최대 절대 차이 0이었다. 독립적으로 변경한 `master_low`, `master_high`, `master_sensitivity`의 최대 절대 샘플 차이는 각각 0.208, 0.309, 0.404였다. 검사한 렌더에서 풀스케일 이상 샘플은 없었다. 플러그인별 tail 및 레이턴시 보정의 청감 검증은 남아 있다.
+
+## 실제 Phase 3 검증 (2026-12-29)
+
+- Windows AMD64 / Python 3.11.18에서 `python -m pip install -e ".[analysis,vst,optimizer,dev]"`, `python -m pip check` 성공. Optuna 4.9.0의 TPE sampler와 ask/tell API 사용. `python -m unittest discover -s tests -v` 29개 통과, `python -m pytest -q` 29개 통과 및 opt-in 1개 건너뜀.
+- TH3 3.4.10에 합성 10초 mono 측정 입력을 사용했다. `match --trials 100 --seed 42 --timeout 30`에서 100/100 성공, baseline loss 0.14153756, best loss 0.00152280, best trial 67. 선택한 키는 `master_low`, `master_high`, `master_sensitivity`다. 새 워커에서 최적 프리셋을 재렌더한 파형의 최대 절대 차이는 0이었다. 같은 seed로 다시 실행한 첫 12회의 raw 제안값과 손실은 모두 일치했다.
+- Helix Native 1.91.0에서 초기 상태를 로컬 `.vstpreset`으로 고정하고 `--dual-mono`로 같은 합성 입력을 stereo로 처리했다. `match --trials 18 --seed 42 --timeout 30`은 18/18 성공, baseline loss 0.09580054, best loss 0.00156256, best trial 15였다. 이 실험의 키는 `master_input_level_db`, `master_output_level_db`, `master_bypass`다.
+- Helix 초기 상태에서 `knob_1`과 `snapshot_index`를 각각 변경했을 때 파형은 같았다. 주력 톤의 앰프·EQ 파라미터를 탐색하려면 해당 항목을 자동화 노브에 할당한 .vstpreset이 필요하다. 현재 실험은 합성 신호로 수행했으며 사용자 DI와 청감 검증은 남아 있다.

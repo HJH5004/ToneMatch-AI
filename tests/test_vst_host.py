@@ -61,7 +61,7 @@ class HostTests(unittest.TestCase):
         source, *_ = make_fixtures(self.root / "fixtures")
         args = [
             "render", "--vst", str(self.plugin), "--input", str(source),
-            "--preset", str(self.preset), "--output", str(self.output), "--dry-run",
+            "--preset", str(self.preset), "--output", str(self.output), "--dry-run", "--dual-mono",
         ]
         stdout, stderr = io.StringIO(), io.StringIO()
         with redirect_stdout(stdout), redirect_stderr(stderr):
@@ -69,6 +69,8 @@ class HostTests(unittest.TestCase):
         report = json.loads(stdout.getvalue())
         self.assertTrue(report["dry_run"])
         self.assertEqual(report["input"]["sample_rate"], 44100)
+        self.assertEqual(report["input"]["channels"], 1)
+        self.assertEqual(report["input"]["render_channels"], 2)
         self.assertFalse(self.output.parent.exists())
 
         args[args.index("--input") + 1] = str(self.root / "missing.wav")

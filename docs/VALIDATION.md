@@ -50,6 +50,17 @@ $env:TONEMATCH_TEST_VST_RAW_B = '0.75'
 - best wav와 reference를 음량을 맞춘 A/B 청취로 비교한다.
 - 파라미터 일치가 아니라 음색 유사성 개선을 판단한다. 같은 음색이 여러 파라미터로 표현될 수 있다.
 
+### 합성 신호 재현 기록
+
+Phase 3 확인에는 `make-fixtures`의 2초 `raw.wav`를 5회 이어 붙인 44.1 kHz 입력을 사용했다. 같은 입력을 지정한 목표 프리셋으로 렌더해 reference를 만든 뒤 탐색에는 reference, DI, 목표값을 뺀 검색 설정만 넘겼다.
+
+| 플러그인 | 파라미터 순서 | baseline raw | reference raw | raw 탐색 범위 |
+|---|---|---|---|---|
+| TH3 | master_low, master_high, master_sensitivity | 0.15, 0.15, 0.15 | 0.43, 0.49, 0.33 | [0.10, 0.65], [0.10, 0.65], [0.10, 0.48] |
+| Helix Native | master_input_level_db, master_output_level_db, master_bypass | 0.79, 0.79, 0 | 0.85, 0.80, 0 | [0.76, 0.87], [0.74, 0.84], {0, 1} |
+
+Helix 실험은 당시 로드한 초기 상태의 `.vstpreset`과 `--dual-mono`를 reference 생성과 탐색 모두에 사용했다. 이 세 가지 마스터 컨트롤 실험과 자동화가 할당된 앰프 노브 실험은 적용 프리셋과 파라미터가 다르다.
+
 ## D. 일반화 (MVP 이후 검증)
 같은 기타 다른 연주 → 다른 기타/픽업 → 사용자 제공 분리 기타 reference.
 연주 자체 및 믹스/마스터링 차이가 loss에 미치는 영향과 한계를 기록한다.

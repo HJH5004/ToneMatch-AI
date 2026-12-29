@@ -39,15 +39,26 @@ def build_parser() -> argparse.ArgumentParser:
 
     inspect = commands.add_parser("inspect-vst", help="List an installed VST3 effect's parameters.")
     render = commands.add_parser("render", help="Render a WAV through one installed VST3 effect.")
-    for command in (inspect, render):
+    match = commands.add_parser("match", help="Search for a VST3 setting that matches a reference WAV.")
+    for command in (inspect, render, match):
         command.add_argument("--vst", type=Path, required=True)
         command.add_argument("--plugin-name", help="Select one effect in a multi-plugin bundle.")
+        command.add_argument("--initial-preset", type=Path, help="Read a baseline .vstpreset file.")
         command.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT,
                              help="Maximum worker runtime in seconds (default: %(default)g).")
     render.add_argument("--input", type=Path, required=True)
     render.add_argument("--preset", type=Path, required=True)
     render.add_argument("--output", type=Path, required=True)
     render.add_argument("--dry-run", action="store_true", help="Validate paths, WAV and preset JSON.")
+    match.add_argument("--reference", type=Path, required=True)
+    match.add_argument("--input", type=Path, required=True)
+    match.add_argument("--search", type=Path, required=True)
+    match.add_argument("--trials", type=int, default=100, help="Total attempts, including the baseline.")
+    match.add_argument("--seed", type=int, default=42)
+    match.add_argument("--output", type=Path, required=True, help="New directory for run artifacts.")
+    for command in (render, match):
+        command.add_argument("--dual-mono", action="store_true",
+                             help="Copy mono input to stereo without changing its level.")
     return parser
 
 
@@ -125,12 +136,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command in {"inspect-vst", "render"}:
         try:
-            options = {"plugin_name": args.plugin_name, "timeout": args.timeout}
+            options = {"plugin_name": args.plugin_name, "timeout": args.timeout,
+                       "initial_preset": args.initial_preset}
             if args.command == "inspect-vst":
                 report = inspect_vst(args.vst, **options)
             else:
                 report = render_vst(
-                    args.vst, args.input, args.preset, args.output, dry_run=args.dry_run, **options,
+                    args.vst, args.input, args.preset, args.output, dry_run=args.dry_run,
+                    dual_mono=args.dual_mono, **options,
                 )
             print(json.dumps(report, indent=2, allow_nan=False))
         except VstError as exc:
@@ -140,4 +153,28 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({"error": {"code": "host_io", "message": str(exc)}}), file=sys.stderr)
             return 1
         return 0
+    if args.command == "match":
+        try:
+            from .pipeline.match import match_tone
+
+            report = match_tone(
+                args.reference, args.input, args.vst, args.search, args.output,
+                trials=args.trials, seed=args.seed, timeout=args.timeout, plugin_name=args.plugin_name,
+                initial_preset=args.initial_preset, dual_mono=args.dual_mono,
+            )
+        except ImportError as exc:
+            print(f'Match dependencies could not be imported. Install ".[analysis,vst,optimizer]": {exc}',
+                  file=sys.stderr)
+            return 1
+        except (OSError, ValueError, VstError) as exc:
+            print(f"Match failed: {exc}", file=sys.stderr)
+            return 1
+        print(json.dumps({
+            "status": report["status"], "output": str(args.output.absolute()),
+            "trial_counts": report["trial_counts"], "baseline_loss": report.get("baseline_loss"),
+            "best_loss": report.get("best_loss"), "error": report.get("error"),
+        }, indent=2, allow_nan=False))
+        if report["status"] == "cancelled":
+            return 130
+        return int(report["status"] == "failed")
     raise AssertionError(f"Unexpected command: {args.command}")
