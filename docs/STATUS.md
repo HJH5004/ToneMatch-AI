@@ -91,3 +91,4 @@ Helix Native 합성 통제 실험의 블라인드 청취 파일을 생성했다.
 - `python -m pip wheel --no-deps --no-build-isolation . --wheel-dir outputs/build-audit`로 wheel을 빌드했다. wheel을 별도 설치 디렉터리에 설치한 뒤 그 설치본으로 진단과 청취 내보내기를 실행했다.
 - Helix 3회 실행으로 schema 2 프리셋을 만든 뒤 `render --preset best_preset.json`에 기존 입력과 VST를 지정했다. 초기 프리셋과 채널 옵션은 설정에 기록된 값을 사용했고 원래 최적 WAV와 정확히 일치했다.
 - 실제 Helix 100회 실행의 `prepare-listening` 결과는 로컬 `outputs/phase3-helix-experiment/listening-seed42/`에 저장했다. 세 파일의 RMS는 −25.32108 dBFS, RMS 간 최대 차이는 8e-10 dB 미만, 최대 피크는 −15.57 dBFS였다.
+- `record-listening`으로 청취자의 A/B/구분 불가 판정과 메모를 매니페스트 및 세 WAV의 SHA-256에 연결해 별도 JSON으로 저장한다. 판정 CLI, 파일 누락, 기존 판정 보존 테스트를 추가했다. Python 3.11의 unittest와 Python 3.11/3.12의 pytest에서 각각 34개 통과했고 기본 pytest의 실제 VST opt-in은 1개 건너뛰었다. `python -m pip wheel --no-deps --no-build-isolation . --wheel-dir outputs/build-listening-judgment` 성공. 실제 청취 판정은 아직 없다.

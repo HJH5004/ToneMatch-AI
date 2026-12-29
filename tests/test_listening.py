@@ -80,3 +80,32 @@ class ListeningTests(unittest.TestCase):
         self.assertEqual(first, second)
         with self.assertRaises(FileExistsError):
             prepare_listening(self.reference, self.run, output)
+
+    def test_record_cli_preserves_choice_and_links_listening_artifacts(self) -> None:
+        from tonematch.pipeline.listening import prepare_listening, record_listening
+
+        listening = self.root / "listening"
+        manifest = prepare_listening(self.reference, self.run, listening, seed=7)
+        output = self.root / "judgment.json"
+        with redirect_stdout(StringIO()):
+            self.assertEqual(main([
+                "record-listening", "--listening", str(listening), "--choice", "B",
+                "--notes", "테스트 메모", "--output", str(output),
+            ]), 0)
+        saved = json.loads(output.read_text(encoding="utf-8"))
+        self.assertEqual(saved["choice"], "B")
+        self.assertEqual(saved["selected_source"], manifest["files"]["B.wav"]["source"])
+        self.assertEqual(saved["notes"], "테스트 메모")
+        self.assertEqual(saved["best_trial"], 1)
+        self.assertEqual(saved["manifest_sha256"], sha256((listening / "listening.json").read_bytes()).hexdigest())
+        self.assertEqual(saved["audio_sha256"]["B.wav"], sha256((listening / "B.wav").read_bytes()).hexdigest())
+        with self.assertRaises(FileExistsError):
+            record_listening(listening, output, choice="A")
+        tie = record_listening(listening, self.root / "tie.json", choice="indistinguishable")
+        self.assertIsNone(tie["selected_source"])
+
+        (listening / "A.wav").unlink()
+        missing = self.root / "missing.json"
+        with self.assertRaises(FileNotFoundError):
+            record_listening(listening, missing, choice="B")
+        self.assertFalse(missing.exists())

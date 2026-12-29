@@ -1,7 +1,8 @@
-"""Prepare level-matched copies for blind listening against a reference."""
+"""Prepare blind listening files and preserve listener judgments."""
 from __future__ import annotations
 
-from hashlib import file_digest
+from datetime import datetime, timezone
+from hashlib import file_digest, sha256
 import json
 from math import log10, sqrt
 from pathlib import Path
@@ -16,6 +17,7 @@ from ..audio.model import AudioBuffer
 
 HEADROOM_DBFS = -1.0
 PEAK_LIMIT = 10 ** (HEADROOM_DBFS / 20)
+LISTENING_CHOICES = ("A", "B", "indistinguishable")
 
 
 def prepare_listening(reference: Path, run: Path, output: Path, *, seed: int = 42) -> dict:
@@ -87,4 +89,48 @@ def prepare_listening(reference: Path, run: Path, output: Path, *, seed: int = 4
     with (output / "listening.json").open("x", encoding="utf-8") as stream:
         json.dump(report, stream, indent=2, allow_nan=False)
         stream.write("\n")
+    return report
+
+
+def record_listening(
+    listening: Path, output: Path, *, choice: str, notes: str = "",
+) -> dict:
+    """Save a supplied judgment with the identities of the files reviewed."""
+    if choice not in LISTENING_CHOICES:
+        raise ValueError("Choose A, B or indistinguishable.")
+    manifest_bytes = (listening / "listening.json").read_bytes()
+    manifest = json.loads(manifest_bytes)
+    files = manifest.get("files") if isinstance(manifest, dict) else None
+    labels = {"reference.wav", "A.wav", "B.wav"}
+    if (
+        not isinstance(files, dict)
+        or manifest.get("schema_version") != 1
+        or files.keys() != labels
+        or not all(isinstance(metadata, dict) for metadata in files.values())
+        or files["reference.wav"].get("source") != "reference"
+        or sorted(str(files[name].get("source")) for name in ("A.wav", "B.wav"))
+        != ["baseline", "best"]
+    ):
+        raise ValueError("Expected a ToneMatch listening manifest with reference, A and B files.")
+
+    hashes = {}
+    for name in sorted(labels):
+        with (listening / name).open("rb") as stream:
+            hashes[name] = file_digest(stream, "sha256").hexdigest()
+    report = {
+        "schema_version": 1,
+        "recorded_at": datetime.now(timezone.utc).isoformat(),
+        "listening": str(listening.resolve()),
+        "manifest_sha256": sha256(manifest_bytes).hexdigest(),
+        "audio_sha256": hashes,
+        "run": manifest.get("run"),
+        "best_trial": manifest.get("best_trial"),
+        "choice": choice,
+        "selected_source": files[f"{choice}.wav"]["source"] if choice in {"A", "B"} else None,
+        "notes": notes,
+    }
+    payload = json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("x", encoding="utf-8") as stream:
+        stream.write(payload)
     return report

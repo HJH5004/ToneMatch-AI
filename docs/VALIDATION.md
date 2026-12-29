@@ -56,7 +56,7 @@ $env:TONEMATCH_TEST_VST_RAW_B = '0.75'
 
 `python -m tonematch prepare-listening --reference <동일 reference WAV> --run <match 결과> --output <새 청취 폴더>`로 청취용 복사본을 만든다. 레퍼런스와 A/B의 RMS를 맞추고 모든 피크를 −1 dBFS 이하로 제한한다. 원본의 채널, 재생 길이 및 샘플레이트를 유지한다.
 
-레퍼런스를 듣고 A와 B를 비교한다. 레퍼런스에 더 가까운 쪽을 A, B 또는 “구분하지 못함”으로 기록하고, 차이를 느꼈다면 저역, 밝기, 다이내믹 등 판단에 사용한 차이를 적는다. 응답을 기록한 뒤 `listening.json`의 매핑을 확인한다. 렌더 손실과 청취 판정은 별개로 기록한다.
+레퍼런스를 듣고 A와 B를 비교한다. `record-listening --listening <청취 폴더> --choice <A|B|indistinguishable> --output <새 판정 JSON>`에 레퍼런스에 더 가까운 쪽이나 “구분하지 못함”을 입력한다. 저역, 밝기, 다이내믹 등 판단에 사용한 차이는 `--notes`에 적는다. 판정 JSON에는 청취 자료의 SHA-256과 선택한 파일이 baseline과 best 중 무엇인지 저장한다. 렌더 손실과 청취 판정은 별개로 기록한다.
 
 ### 합성 신호 재현 기록
 

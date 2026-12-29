@@ -42,6 +42,11 @@ def build_parser() -> argparse.ArgumentParser:
     listening.add_argument("--run", type=Path, required=True, help="Existing match output directory.")
     listening.add_argument("--output", type=Path, required=True, help="New directory for listening files.")
     listening.add_argument("--seed", type=int, default=42, help="Seed used to assign the A and B labels.")
+    judgment = commands.add_parser("record-listening", help="Save a listener's blind comparison judgment.")
+    judgment.add_argument("--listening", type=Path, required=True)
+    judgment.add_argument("--choice", choices=("A", "B", "indistinguishable"), required=True)
+    judgment.add_argument("--notes", default="")
+    judgment.add_argument("--output", type=Path, required=True)
 
     inspect = commands.add_parser("inspect-vst", help="List an installed VST3 effect's parameters.")
     render = commands.add_parser("render", help="Render a WAV through one installed VST3 effect.")
@@ -207,17 +212,20 @@ def main(argv: list[str] | None = None) -> int:
             "effects": {item["key"]: item["effect"] for item in report["parameters"]},
         }, indent=2, allow_nan=False))
         return 0
-    if args.command == "prepare-listening":
+    if args.command in {"prepare-listening", "record-listening"}:
         try:
-            from .pipeline.listening import prepare_listening
+            from .pipeline.listening import prepare_listening, record_listening
 
-            prepare_listening(args.reference, args.run, args.output, seed=args.seed)
+            if args.command == "prepare-listening":
+                prepare_listening(args.reference, args.run, args.output, seed=args.seed)
+            else:
+                record_listening(args.listening, args.output, choice=args.choice, notes=args.notes)
         except ImportError as exc:
             print(f'Listening dependencies could not be imported. Install ".[analysis]": {exc}',
                   file=sys.stderr)
             return 1
         except (OSError, ValueError) as exc:
-            print(f"Listening export failed: {exc}", file=sys.stderr)
+            print(f"Listening command failed: {exc}", file=sys.stderr)
             return 1
         print(args.output.absolute())
         return 0

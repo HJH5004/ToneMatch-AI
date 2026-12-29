@@ -89,7 +89,11 @@ Helix Native가 노출하는 노브는 프리셋에서 할당한 항목에 따�
 .\.venv\Scripts\python.exe -m tonematch prepare-listening --reference samples\reference.wav --run outputs\run-001 --output outputs\listen-001
 ```
 
-`reference.wav`, `A.wav`, `B.wav`를 같은 재생 레벨로 듣고 레퍼런스에 가까운 쪽이나 차이를 판단하기 어려운 경우를 기록한다. 그 뒤 `listening.json`에서 A/B가 baseline과 best 중 어느 쪽인지 확인한다. 출력은 원래 렌더와 WAV를 보존한 별도 복사본이다.
+`reference.wav`, `A.wav`, `B.wav`를 같은 재생 레벨로 듣고, 아래 명령의 선택값을 실제 판단에 맞게 A, B, `indistinguishable` 중 하나로 지정한다. 판정 파일에는 선택과 메모, 실제로 선택한 렌더, 청취 파일의 해시가 저장된다.
+
+```powershell
+.\.venv\Scripts\python.exe -m tonematch record-listening --listening outputs\listen-001 --choice A --output outputs\listen-001\judgment.json
+```
 
 ## 문서
 - [프로젝트 개발 규칙](AGENTS.md)
