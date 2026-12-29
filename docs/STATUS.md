@@ -3,17 +3,15 @@
 ## 현재 단계
 Phase 0 — 프로젝트 skeleton 및 실행 가능한 진단/fixture CLI 준비 완료.
 Phase 1 — WAV 분석, 음색 손실, JSON CLI 및 합성 신호 검증 완료.
-Phase 2 — 로컬 VST3 경로 없이 가능한 호스트, 렌더 워커, CLI와 mock 검증 완료. 실제 VST3 완료 조건은 **BLOCKED**.
+Phase 2 — Windows에서 TH3와 Helix Native의 실제 파라미터 변경 및 반복 렌더 검증 완료.
 
 ## Next task
-승인된 로컬 VST3 경로가 제공되면 [Phase 2 — VST Host](tasks/02-vst-host.md)의 실제 호환성 테스트를 실행한다.
-`inspect-vst`에서 노출된 연속형 파라미터를 확인하고, 두 설정의 렌더 차이와 같은 설정의 반복 편차를 측정한다.
+[Phase 3 — Tone Optimization](tasks/03-tone-optimization.md)의 `match` CLI와 실제 TH3 100회 통제 실험을 진행한다.
 
 ## 검증 및 환경
 - 목표 환경: Windows 64-bit / Python 3.11.
 - 현재 검증 환경: Windows AMD64, OS 빌드 10.0.26300.0.
 - Phase 1과 Phase 2 검증 당시에는 Git 메타데이터가 없었다. 이후 로컬 Git 저장소를 초기화했다.
-- 실제 VST3 경로와 VST 연동 검증은 Phase 2에 남아 있다.
 
 ## Decisions
 - Python prototype 우선, native C++/JUCE는 필요성 검증 후.
@@ -54,4 +52,6 @@ Phase 2 — 로컬 VST3 경로 없이 가능한 호스트, 렌더 워커, CLI와
 - 변경 전 Phase 1 테스트 세트는 13개였다. 변경 후 두 가상환경에서 `python -m unittest discover -s tests -v` 23개 통과, `python -m pytest -q` 23개 통과 및 실제 VST opt-in 1개 건너뜀.
 - `inspect-vst`의 식별자·버전·파라미터 JSON, 파일·번들 경로 검증, `render`의 raw 프리셋과 `--dry-run`, 32-bit float WAV 저장을 구현했다. mock에서 A→B→A 및 빈 프리셋의 초기 상태 복원을 확인했다.
 - 타임아웃, 비정상 종료, 응답 누락, 로드 실패, 잘못된 파라미터, 출력 충돌, 빈·무음·비유한 출력 처리와 실패한 워커의 임시 파일 정리를 검증했다.
-- 실제 VST3 로드, 파라미터 변경에 따른 파형 차이, 동일 설정 반복 편차는 승인된 경로가 없어 **BLOCKED**다. 채널 호환성, 플러그인 레이턴시 및 tail 동작도 실제 플러그인으로 확인한다. opt-in 실행 방법은 [VALIDATION.md](VALIDATION.md)에 있다.
+- Windows 표준 VST3 폴더에서 Melodyne, Helix Native (x64), TH3-64를 발견했다. TH3 3.4.10과 Helix Native 1.91.0의 `inspect-vst` 메타데이터 조회에 성공했다.
+- Python 3.11.18에서 `python -m pytest -q -m vst_integration`을 플러그인별로 실행해 각각 1개 통과했다. TH3는 mono 및 `master_high` raw 0.15/0.55, Helix는 stereo 및 `master_input_level_db` raw 0.78/0.86으로 검증했다. 이 환경에서 Helix Native의 mono 요청은 2채널 입출력이 필요하다는 구조화된 처리 오류를 반환했다.
+- TH3 추가 실험에서 동일 설정의 mono 파형은 최대 절대 차이 0이었다. 독립적으로 변경한 `master_low`, `master_high`, `master_sensitivity`의 최대 절대 샘플 차이는 각각 0.208, 0.309, 0.404였다. 검사한 렌더에서 풀스케일 이상 샘플은 없었다. 플러그인별 tail 및 레이턴시 보정의 청감 검증은 남아 있다.

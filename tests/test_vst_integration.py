@@ -25,7 +25,8 @@ def test_installed_vst3_parameter_and_repeatability(tmp_path: Path) -> None:
 
     import numpy as np
 
-    from tonematch.audio.io import read_wav
+    from tonematch.audio.io import read_wav, write_wav
+    from tonematch.audio.model import AudioBuffer
 
     key = os.environ.get("TONEMATCH_TEST_VST_PARAMETER")
     raw_a = os.environ.get("TONEMATCH_TEST_VST_RAW_A")
@@ -42,6 +43,12 @@ def test_installed_vst3_parameter_and_repeatability(tmp_path: Path) -> None:
     assert parameter["display_type"] == "number"
 
     source, *_ = make_fixtures(tmp_path / "fixtures")
+    channels = os.environ.get("TONEMATCH_TEST_VST_CHANNELS", "1")
+    assert channels in {"1", "2"}, "Set TONEMATCH_TEST_VST_CHANNELS to 1 or 2."
+    if channels == "2":
+        mono = read_wav(source)
+        source = tmp_path / "stereo.wav"
+        write_wav(source, AudioBuffer(np.repeat(mono.samples, 2, axis=0), mono.sample_rate))
     rendered = []
     for index, raw in enumerate((*settings, settings[0])):
         preset = tmp_path / f"preset-{index}.json"
