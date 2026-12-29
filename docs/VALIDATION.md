@@ -37,7 +37,7 @@ $env:TONEMATCH_TEST_VST_RAW_B = '0.75'
 .\.venv\Scripts\python.exe -m pytest -q -m vst_integration
 ```
 
-테스트는 기본적으로 합성 mono WAV를 새 워커에서 A→B→A로 렌더한다. Helix Native처럼 stereo가 필요한 플러그인은 `TONEMATCH_TEST_VST_CHANNELS=2`로 두 채널의 측정 신호를 생성한다. 동일 설정의 최대 절대 샘플 차이는 1e-6(풀스케일 대비 −120 dB) 이내, 다른 설정의 차이는 1e-6 초과여야 한다. 값은 이 테스트의 재현성 기준이며 플러그인이 실제로 노출한 키와 값을 사용해야 한다.
+테스트는 기본적으로 합성 mono WAV를 새 워커에서 A→B→A로 렌더한다. Helix Native처럼 stereo가 필요한 플러그인은 `TONEMATCH_TEST_VST_CHANNELS=2`로 `--dual-mono` 동작을 검증한다. 특정 프리셋의 자동화 노브를 검사하려면 `TONEMATCH_TEST_VST_INITIAL_PRESET`에 `.vstpreset` 경로를 지정한다. 동일 설정의 최대 절대 샘플 차이는 1e-6(풀스케일 대비 −120 dB) 이내, 다른 설정의 차이는 1e-6 초과여야 한다.
 
 ## C. 동일 DI 통제 최적화 실험
 - 사용자 직접 녹음한 10~20초 clean DI WAV (clip 없이).

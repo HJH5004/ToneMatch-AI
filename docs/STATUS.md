@@ -4,10 +4,10 @@
 Phase 0 — 프로젝트 skeleton 및 실행 가능한 진단/fixture CLI 준비 완료.
 Phase 1 — WAV 분석, 음색 손실, JSON CLI 및 합성 신호 검증 완료.
 Phase 2 — Windows에서 TH3와 Helix Native의 실제 파라미터 변경 및 반복 렌더 검증 완료.
-Phase 3 — `match`, 탐색 기록, 재렌더 구현 완료. TH3 100회 통제 실험 완료. Helix Native 100회 통제 실험 진행 중.
+Phase 3 — `match`, 탐색 기록, 재렌더 구현 완료. Helix Native와 TH3의 실제 100회 통제 실험 완료.
 
 ## Next task
-Helix Native 100회 실험을 마친 뒤, 같은 seed의 18회 결과와 최적 프리셋 재렌더를 확인한다.
+실제 기타 비교에는 사용자가 쓰는 Helix Native 프리셋, 자동화 노브 3~5개, 로컬 레퍼런스와 DI WAV가 필요하다. 현재 합성 통제 실험의 다음 검증은 해당 입력에서의 레벨 정렬 A/B 청취다.
 
 ## 검증 및 환경
 - 목표 환경: Windows 64-bit / Python 3.11.
@@ -59,7 +59,9 @@ Helix Native 100회 실험을 마친 뒤, 같은 seed의 18회 결과와 최적 
 
 ## 실제 Phase 3 검증 (2026-12-29)
 
-- Windows AMD64 / Python 3.11.18에서 `python -m pip install -e ".[analysis,vst,optimizer,dev]"`, `python -m pip check` 성공. Optuna 4.9.0의 TPE sampler와 ask/tell API 사용. `python -m unittest discover -s tests -v` 29개 통과, `python -m pytest -q` 29개 통과 및 opt-in 1개 건너뜀.
+- Windows AMD64 / Python 3.11.18과 3.12.16에서 `python -m pip install -e ".[analysis,vst,optimizer,dev]"`, `python -m pip check` 성공. Optuna 4.9.0의 TPE sampler와 ask/tell API 사용. 3.11의 `python -m unittest discover -s tests -v`는 29개 통과했고 두 환경의 `python -m pytest -q`는 각각 29개 통과 및 opt-in 1개 건너뜀.
 - TH3 3.4.10에 합성 10초 mono 측정 입력을 사용했다. `match --trials 100 --seed 42 --timeout 30`에서 100/100 성공, baseline loss 0.14153756, best loss 0.00152280, best trial 67. 선택한 키는 `master_low`, `master_high`, `master_sensitivity`다. 새 워커에서 최적 프리셋을 재렌더한 파형의 최대 절대 차이는 0이었다. 같은 seed로 다시 실행한 첫 12회의 raw 제안값과 손실은 모두 일치했다.
-- Helix Native 1.91.0에서 초기 상태를 로컬 `.vstpreset`으로 고정하고 `--dual-mono`로 같은 합성 입력을 stereo로 처리했다. `match --trials 18 --seed 42 --timeout 30`은 18/18 성공, baseline loss 0.09580054, best loss 0.00156256, best trial 15였다. 이 실험의 키는 `master_input_level_db`, `master_output_level_db`, `master_bypass`다.
+- Helix Native 1.91.0에서 초기 상태를 로컬 `.vstpreset`으로 고정하고 `--dual-mono`로 같은 합성 입력을 stereo로 처리했다. `match --trials 100 --seed 42 --timeout 30`은 100/100 성공, baseline loss 0.09580054, best loss 0.00041387, best trial 71이었다. 최적 후보의 RMS 레벨 차이는 레퍼런스 대비 +0.086 dB였다.
+- Helix 100회 실험의 처음 18개 후보와 손실은 별도 `match --trials 18 --seed 42 --timeout 30` 실행과 일치했다. `render --initial-preset <helix-initial.vstpreset> --dual-mono --preset <best_preset.json>`으로 100회 실험의 최적 WAV를 다시 렌더한 결과 44.1 kHz, stereo, 441,000 프레임에서 최대 절대 샘플 차이는 0이었다. 같은 초기 프리셋 및 채널 옵션으로 `pytest -q -m vst_integration`을 재실행해 1개 통과했다.
+- Helix 실험의 키는 `master_input_level_db`, `master_output_level_db`, `master_bypass`다. 결과 WAV, 프리셋, CSV와 검증 JSON은 로컬 `outputs/phase3-helix-experiment/`에 보관했다.
 - Helix 초기 상태에서 `knob_1`과 `snapshot_index`를 각각 변경했을 때 파형은 같았다. 주력 톤의 앰프·EQ 파라미터를 탐색하려면 해당 항목을 자동화 노브에 할당한 .vstpreset이 필요하다. 현재 실험은 합성 신호로 수행했으며 사용자 DI와 청감 검증은 남아 있다.

@@ -25,8 +25,7 @@ def test_installed_vst3_parameter_and_repeatability(tmp_path: Path) -> None:
 
     import numpy as np
 
-    from tonematch.audio.io import read_wav, write_wav
-    from tonematch.audio.model import AudioBuffer
+    from tonematch.audio.io import read_wav
 
     key = os.environ.get("TONEMATCH_TEST_VST_PARAMETER")
     raw_a = os.environ.get("TONEMATCH_TEST_VST_RAW_A")
@@ -36,7 +35,11 @@ def test_installed_vst3_parameter_and_repeatability(tmp_path: Path) -> None:
     )
     settings = (float(raw_a), float(raw_b))
     assert all(0 <= raw <= 1 for raw in settings) and settings[0] != settings[1]
-    options = {"plugin_name": os.environ.get("TONEMATCH_TEST_VST_NAME")}
+    native_preset = os.environ.get("TONEMATCH_TEST_VST_INITIAL_PRESET")
+    options = {
+        "plugin_name": os.environ.get("TONEMATCH_TEST_VST_NAME"),
+        "initial_preset": Path(native_preset) if native_preset else None,
+    }
     vst = Path(plugin_path)
     inspection = inspect_vst(vst, **options)
     parameter, = [item for item in inspection["parameters"] if item["key"] == key]
@@ -45,17 +48,14 @@ def test_installed_vst3_parameter_and_repeatability(tmp_path: Path) -> None:
     source, *_ = make_fixtures(tmp_path / "fixtures")
     channels = os.environ.get("TONEMATCH_TEST_VST_CHANNELS", "1")
     assert channels in {"1", "2"}, "Set TONEMATCH_TEST_VST_CHANNELS to 1 or 2."
-    if channels == "2":
-        mono = read_wav(source)
-        source = tmp_path / "stereo.wav"
-        write_wav(source, AudioBuffer(np.repeat(mono.samples, 2, axis=0), mono.sample_rate))
     rendered = []
     for index, raw in enumerate((*settings, settings[0])):
         preset = tmp_path / f"preset-{index}.json"
         preset.write_text(json.dumps({"schema_version": 1, "raw_parameters": {key: raw}}))
         output = tmp_path / f"render-{index}.wav"
-        report = render_vst(vst, source, preset, output, **options)
+        report = render_vst(vst, source, preset, output, dual_mono=channels == "2", **options)
         assert report["plugin"]["identifier"] == inspection["plugin"]["identifier"]
+        assert report["input"]["render_channels"] == int(channels)
         rendered.append(read_wav(output).samples)
 
     repeat_deviation = float(np.max(np.abs(rendered[0] - rendered[2])))
