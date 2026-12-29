@@ -40,7 +40,8 @@ def build_parser() -> argparse.ArgumentParser:
     inspect = commands.add_parser("inspect-vst", help="List an installed VST3 effect's parameters.")
     render = commands.add_parser("render", help="Render a WAV through one installed VST3 effect.")
     match = commands.add_parser("match", help="Search for a VST3 setting that matches a reference WAV.")
-    for command in (inspect, render, match):
+    probe = commands.add_parser("probe-vst", help="Measure the effect of selected VST3 controls.")
+    for command in (inspect, render, match, probe):
         command.add_argument("--vst", type=Path, required=True)
         command.add_argument("--plugin-name", help="Select one effect in a multi-plugin bundle.")
         command.add_argument("--initial-preset", type=Path, help="Read a baseline .vstpreset file.")
@@ -56,7 +57,10 @@ def build_parser() -> argparse.ArgumentParser:
     match.add_argument("--trials", type=int, default=100, help="Total attempts, including the baseline.")
     match.add_argument("--seed", type=int, default=42)
     match.add_argument("--output", type=Path, required=True, help="New directory for run artifacts.")
-    for command in (render, match):
+    probe.add_argument("--input", type=Path, required=True)
+    probe.add_argument("--search", type=Path, required=True)
+    probe.add_argument("--output", type=Path, required=True, help="Path for the JSON probe report.")
+    for command in (render, match, probe):
         command.add_argument("--dual-mono", action="store_true",
                              help="Copy mono input to stereo without changing its level.")
     return parser
@@ -177,4 +181,24 @@ def main(argv: list[str] | None = None) -> int:
         if report["status"] == "cancelled":
             return 130
         return int(report["status"] == "failed")
+    if args.command == "probe-vst":
+        try:
+            from .pipeline.probe import probe_vst
+
+            report = probe_vst(
+                args.vst, args.input, args.search, args.output, plugin_name=args.plugin_name,
+                timeout=args.timeout, initial_preset=args.initial_preset, dual_mono=args.dual_mono,
+            )
+        except ImportError as exc:
+            print(f'Probe dependencies could not be imported. Install ".[analysis,vst,optimizer]": {exc}',
+                  file=sys.stderr)
+            return 1
+        except (OSError, ValueError, VstError) as exc:
+            print(f"Probe failed: {exc}", file=sys.stderr)
+            return 1
+        print(json.dumps({
+            "output": str(args.output.absolute()),
+            "effects": {item["key"]: item["effect"] for item in report["parameters"]},
+        }, indent=2, allow_nan=False))
+        return 0
     raise AssertionError(f"Unexpected command: {args.command}")

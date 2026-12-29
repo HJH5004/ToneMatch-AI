@@ -197,3 +197,34 @@ class MatchTests(unittest.TestCase):
         report = json.loads((destination / "run.json").read_text())
         self.assertEqual(report["initial_preset"]["path"], str(preset))
         self.assertEqual(preset.read_bytes(), b"mock native state")
+
+    def test_probe_distinguishes_inactive_level_and_tone_controls(self) -> None:
+        import numpy as np
+
+        from tonematch.audio.io import read_wav, write_wav
+        from tonematch.audio.model import AudioBuffer
+        from tonematch.pipeline.probe import probe_vst
+
+        def model(vst, source, preset, output, **options):
+            raw = read_preset(preset)
+            audio = read_wav(source)
+            shaped = audio.samples + raw["drive"] * np.roll(audio.samples, 2, axis=1)
+            write_wav(output, AudioBuffer(shaped * (0.5 + 0.25 * raw["color"]), audio.sample_rate))
+            return {
+                "plugin": self.plugin, "baseline_sha256": "unchanged", "over_full_scale_fraction": 0,
+                "input": {"path": str(source)}, "applied_parameters": raw, "initial_preset": None,
+            }
+
+        output = self.base / "probe.json"
+        with (
+            patch("tonematch.pipeline.probe.inspect_vst", return_value=self.inspection.return_value),
+            patch("tonematch.pipeline.probe.render_vst", side_effect=model) as render,
+        ):
+            report = probe_vst(self.vst, self.source, self.search, output)
+            self.assertEqual(render.call_count, 7)
+            with self.assertRaises(FileExistsError):
+                probe_vst(self.vst, self.source, self.search, output)
+        self.assertEqual({item["key"]: item["effect"] for item in report["parameters"]}, {
+            "drive": "tone_change", "color": "signal_change", "mix": "no_change",
+        })
+        self.assertEqual(len(json.loads(output.read_text())["parameters"]), 3)

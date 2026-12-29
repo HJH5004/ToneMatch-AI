@@ -39,6 +39,8 @@ $env:TONEMATCH_TEST_VST_RAW_B = '0.75'
 
 테스트는 기본적으로 합성 mono WAV를 새 워커에서 A→B→A로 렌더한다. Helix Native처럼 stereo가 필요한 플러그인은 `TONEMATCH_TEST_VST_CHANNELS=2`로 `--dual-mono` 동작을 검증한다. 특정 프리셋의 자동화 노브를 검사하려면 `TONEMATCH_TEST_VST_INITIAL_PRESET`에 `.vstpreset` 경로를 지정한다. 동일 설정의 최대 절대 샘플 차이는 1e-6(풀스케일 대비 −120 dB) 이내, 다른 설정의 차이는 1e-6 초과여야 한다.
 
+`probe-vst`는 baseline에서 한 번에 한 파라미터의 raw 범위 양 끝만 바꿔 렌더한다. 음색 손실이 1e-5를 넘으면 `tone_change`, 최대 절대 샘플 차이만 1e-6을 넘으면 `signal_change`로 기록한다. 두 끝점이 모두 유효하고 최대 절대 샘플 차이가 기준을 넘지 않으면 `no_change`다. 일부 렌더에 실패해 무반응 여부를 확정할 수 없으면 `inconclusive`와 오류를 남긴다. 이 판정은 지정한 신호와 baseline에 적용되며 파라미터 조합의 상호작용은 별도 실험으로 확인한다.
+
 ## C. 동일 DI 통제 최적화 실험
 - 사용자 직접 녹음한 10~20초 clean DI WAV (clip 없이).
 - 단일 VST, 고정된 앰프/캐비닛 모델, 승인된 파라미터 3~5개.

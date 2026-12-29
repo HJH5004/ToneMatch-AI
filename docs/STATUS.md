@@ -65,3 +65,11 @@ Phase 3 — `match`, 탐색 기록, 재렌더 구현 완료. Helix Native와 TH3
 - Helix 100회 실험의 처음 18개 후보와 손실은 별도 `match --trials 18 --seed 42 --timeout 30` 실행과 일치했다. `render --initial-preset <helix-initial.vstpreset> --dual-mono --preset <best_preset.json>`으로 100회 실험의 최적 WAV를 다시 렌더한 결과 44.1 kHz, stereo, 441,000 프레임에서 최대 절대 샘플 차이는 0이었다. 같은 초기 프리셋 및 채널 옵션으로 `pytest -q -m vst_integration`을 재실행해 1개 통과했다.
 - Helix 실험의 키는 `master_input_level_db`, `master_output_level_db`, `master_bypass`다. 결과 WAV, 프리셋, CSV와 검증 JSON은 로컬 `outputs/phase3-helix-experiment/`에 보관했다.
 - Helix 초기 상태에서 `knob_1`과 `snapshot_index`를 각각 변경했을 때 파형은 같았다. 주력 톤의 앰프·EQ 파라미터를 탐색하려면 해당 항목을 자동화 노브에 할당한 .vstpreset이 필요하다. 현재 실험은 합성 신호로 수행했으며 사용자 DI와 청감 검증은 남아 있다.
+
+## Helix 자동화 노브 검사
+
+- 기본 조합은 Helix Native의 US Double Nrm 앰프와 Drive, Bass, Treble이다. 정상 VST3 초기 상태를 복사해 분석했으며 플러그인에서 보이는 `knob_1`, `knob_2`, `knob_3`에 해당 앰프 매핑이 적용됐다고 확인할 수 없었다.
+- `probe-vst --initial-preset <helix-initial.vstpreset> --dual-mono --input <raw.wav> --search configs/search.example.json --output <factory-knobs.probe.json> --timeout 30`으로 합성 WAV를 렌더했다. raw 0.15와 0.85 각각에서 세 노브 모두 baseline과의 최대 절대 샘플 차이가 0이었고 `no_change`로 판정됐다.
+- 같은 방법으로 이전 100회 실험의 마스터 컨트롤을 다시 검사했다. `master_input_level_db`, `master_output_level_db`, `master_bypass`는 모두 최소 한 끝점에서 음색 손실 기준을 넘었고 `tone_change`로 기록됐다.
+- `probe-vst`를 추가해 검색 전에 노브의 음색·파형 변화와 유효하지 않은 렌더를 확인할 수 있다. 검사 결과는 로컬 `outputs/helix-drive-bass-treble/`에 보관한다. 사용자 녹음 WAV와 세 앰프 노브가 실제로 매핑된 초기 프리셋은 이번 실행에 포함되지 않았다.
+- Windows / Python 3.11.18의 `python -m unittest discover -s tests -v`와 `python -m pytest -q`는 각각 30개 통과했다. pytest의 실제 VST opt-in 1개는 별도 명령으로 실행하는 항목이다.

@@ -70,17 +70,18 @@ Windows에서 `.[vst]`를 설치하고 승인된 실제 VST3 경로와 로컬 DI
 ## Helix Native 톤 매칭
 
 1. Helix Native에서 Drive, Bass, Treble처럼 바꿀 파라미터 3~5개를 고르고 각각 Automation Knob에 할당한다. 같은 앰프와 캐비닛으로 시작하도록 VST3 호스트에서 `.vstpreset`을 저장한다. [Line 6 Helix Native FAQ](https://kb.line6.com/helix-native-faq)
-2. `inspect-vst --initial-preset`으로 `knob_1` 등의 키를 확인한다. [검색 설정 예시](configs/search.example.json)의 키와 raw 범위를 실제 할당에 맞춘다.
+2. `inspect-vst --initial-preset`으로 `knob_1` 등의 키를 확인한다. [검색 설정 예시](configs/search.example.json)의 키와 raw 범위를 실제 할당에 맞춘다. `probe-vst`로 각 raw 범위의 양 끝을 개별 렌더해 어떤 노브가 실제로 파형이나 음색을 바꾸는지 확인한다.
 3. 아래 명령으로 사용자 제공 레퍼런스 WAV와 클린 DI WAV를 비교한다. `--dual-mono`는 mono DI를 같은 레벨로 두 채널에 복제하며 stereo DI는 그대로 사용한다.
 
 ```powershell
 $helix = 'C:\Program Files\Common Files\VST3\Line 6\Helix Native (x64).vst3'
+.\.venv\Scripts\python.exe -m tonematch probe-vst --input samples\guitar_di.wav --vst $helix --initial-preset presets\helix.vstpreset --dual-mono --search configs\search.example.json --output outputs\helix-probe.json
 .\.venv\Scripts\python.exe -m tonematch match --reference samples\reference.wav --input samples\guitar_di.wav --vst $helix --initial-preset presets\helix.vstpreset --dual-mono --search configs\search.example.json --trials 100 --seed 42 --output outputs\run-001
 ```
 
 결과는 새 디렉터리에 `baseline.wav`, `best_tone.wav`, `best_preset.json`, `trials.csv`, `analysis.json`, `run.json`으로 저장된다. `best_preset.json`은 동일한 `--initial-preset`과 채널 옵션을 사용해 `render`에 다시 적용할 수 있다. `--trials`에는 최초 baseline 렌더 1회가 포함된다.
 
-Helix Native가 노출하는 노브는 프리셋에서 할당한 항목에 따라 소리에 영향을 준다. `.hlx` 프리셋은 먼저 Helix Native에서 연 뒤, VST3 호스트에서 해당 인스턴스의 상태를 `.vstpreset`으로 저장한다.
+Helix Native가 노출하는 노브는 프리셋에서 할당한 항목에 따라 소리에 영향을 준다. `probe-vst`의 `no_change`는 현재 입력, 초기 상태, 검사 범위의 양 끝에서 파형이 같았다는 뜻이다. `.hlx` 프리셋은 먼저 Helix Native에서 연 뒤, VST3 호스트에서 해당 인스턴스의 상태를 `.vstpreset`으로 저장한다.
 
 ## 문서
 - [프로젝트 개발 규칙](AGENTS.md)
