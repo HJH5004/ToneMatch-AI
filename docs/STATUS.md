@@ -7,7 +7,7 @@ Phase 2 — Windows에서 TH3와 Helix Native의 실제 파라미터 변경 및 
 Phase 3 — `match`, 탐색 기록, 재렌더 구현 완료. Helix Native와 TH3의 실제 100회 통제 실험 완료.
 
 ## Next task
-실제 기타 비교에는 사용자가 쓰는 Helix Native 프리셋, 자동화 노브 3~5개, 로컬 레퍼런스와 DI WAV가 필요하다. 현재 합성 통제 실험의 다음 검증은 해당 입력에서의 레벨 정렬 A/B 청취다.
+Helix Native 합성 통제 실험의 블라인드 청취 파일을 생성했다. 사용자 청취 판정과 실제 기타 DI를 사용한 Drive·Bass·Treble 평가가 남아 있다. 실제 기타 평가에는 세 노브가 매핑된 Helix 프리셋과 권한 있는 로컬 레퍼런스 및 DI WAV가 필요하다.
 
 ## 검증 및 환경
 - 목표 환경: Windows 64-bit / Python 3.11.
@@ -73,3 +73,21 @@ Phase 3 — `match`, 탐색 기록, 재렌더 구현 완료. Helix Native와 TH3
 - 같은 방법으로 이전 100회 실험의 마스터 컨트롤을 다시 검사했다. `master_input_level_db`, `master_output_level_db`, `master_bypass`는 모두 최소 한 끝점에서 음색 손실 기준을 넘었고 `tone_change`로 기록됐다.
 - `probe-vst`를 추가해 검색 전에 노브의 음색·파형 변화와 유효하지 않은 렌더를 확인할 수 있다. 검사 결과는 로컬 `outputs/helix-drive-bass-treble/`에 보관한다. 사용자 녹음 WAV와 세 앰프 노브가 실제로 매핑된 초기 프리셋은 이번 실행에 포함되지 않았다.
 - Windows / Python 3.11.18의 `python -m unittest discover -s tests -v`와 `python -m pytest -q`는 각각 30개 통과했다. pytest의 실제 VST opt-in 1개는 별도 명령으로 실행하는 항목이다.
+
+## MVP 요구사항 대조
+
+| 요구사항 | 확인한 근거 |
+|---|---|
+| FR-01 WAV 입력 및 전처리 | 44.1/48 kHz mono/stereo, resampling, 짧은 파일, 무음, NaN/Inf 등 입력 테스트 |
+| FR-02 음색 분석 | finite JSON, 동일 신호 손실 0, 필터·포화·레벨 차이 검증 |
+| FR-03 VST3 호스팅 | 실제 Helix Native와 TH3 파라미터 조회 및 변경 |
+| FR-04 오프라인 렌더 | 신규 schema 2 설정으로 실제 Helix 재렌더 후 최대 절대 샘플 차이 0 확인 |
+| FR-05 탐색 설정 | 3~5개 노출 키, float/int/choice와 raw 범위 검증, baseline 평가 테스트 |
+| FR-06 최적화 | 실제 두 플러그인의 seed 42 각 100회 CSV를 다시 읽어 유효 점수, baseline 개선, 최저 손실 후보와 실행 요약의 일치 확인. 실패·취소는 모의 테스트로 확인 |
+| FR-07 산출물 | 두 100회 실행에 요구된 6개 파일이 존재함을 확인. 신규 best 설정에 플러그인/호스트 버전, raw/표시값, 초기 프리셋 및 상태 해시, 채널 옵션 추가 |
+| FR-08 검증 | 합성 측정 신호 및 동일 입력 통제 실험 완료. 사용자 청취 판정과 실제 기타·매핑된 앰프 노브 검증은 미완료 |
+
+- Windows Python 3.11.18에서 `python -m unittest discover -s tests -q` 33개, `python -m pytest -q` 33개 통과. Python 3.12.16에서도 pytest 33개 통과. 기본 pytest 실행에서 opt-in VST 1개를 건너뛰었고 `python -m pip check`를 통과했다.
+- `python -m pip wheel --no-deps --no-build-isolation . --wheel-dir outputs/build-audit`로 wheel을 빌드했다. wheel을 별도 설치 디렉터리에 설치한 뒤 그 설치본으로 진단과 청취 내보내기를 실행했다.
+- Helix 3회 실행으로 schema 2 프리셋을 만든 뒤 `render --preset best_preset.json`에 기존 입력과 VST를 지정했다. 초기 프리셋과 채널 옵션은 설정에 기록된 값을 사용했고 원래 최적 WAV와 정확히 일치했다.
+- 실제 Helix 100회 실행의 `prepare-listening` 결과는 로컬 `outputs/phase3-helix-experiment/listening-seed42/`에 저장했다. 세 파일의 RMS는 −25.32108 dBFS, RMS 간 최대 차이는 8e-10 dB 미만, 최대 피크는 −15.57 dBFS였다.

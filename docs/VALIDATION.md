@@ -52,6 +52,12 @@ $env:TONEMATCH_TEST_VST_RAW_B = '0.75'
 - best wav와 reference를 음량을 맞춘 A/B 청취로 비교한다.
 - 파라미터 일치가 아니라 음색 유사성 개선을 판단한다. 같은 음색이 여러 파라미터로 표현될 수 있다.
 
+### 사용자 청취 평가
+
+`python -m tonematch prepare-listening --reference <동일 reference WAV> --run <match 결과> --output <새 청취 폴더>`로 청취용 복사본을 만든다. 레퍼런스와 A/B의 RMS를 맞추고 모든 피크를 −1 dBFS 이하로 제한한다. 원본의 채널, 재생 길이 및 샘플레이트를 유지한다.
+
+레퍼런스를 듣고 A와 B를 비교한다. 레퍼런스에 더 가까운 쪽을 A, B 또는 “구분하지 못함”으로 기록하고, 차이를 느꼈다면 저역, 밝기, 다이내믹 등 판단에 사용한 차이를 적는다. 응답을 기록한 뒤 `listening.json`의 매핑을 확인한다. 렌더 손실과 청취 판정은 별개로 기록한다.
+
 ### 합성 신호 재현 기록
 
 Phase 3 확인에는 `make-fixtures`의 2초 `raw.wav`를 5회 이어 붙인 44.1 kHz 입력을 사용했다. 같은 입력을 지정한 목표 프리셋으로 렌더해 reference를 만든 뒤 탐색에는 reference, DI, 목표값을 뺀 검색 설정만 넘겼다.

@@ -34,7 +34,8 @@ class MatchTests(unittest.TestCase):
         self.search = self.base / "search.json"
         self.vst = self.base / "mock.vst3"
         self.vst.mkdir()
-        self.plugin = {"identifier": "mock", "name": "Effect", "version": "1"}
+        self.plugin = {"identifier": "mock", "name": "Effect", "version": "1", "pedalboard_version": "test"}
+        self.baseline_hash = "a" * 64
         self.initial = {"drive": 0.08, "color": 0.08, "mix": 0.08}
         self.keys = tuple(self.initial)
         self.signal = AudioBuffer(
@@ -73,7 +74,7 @@ class MatchTests(unittest.TestCase):
         params = read_preset(preset)
         write_wav(output, self._process(read_wav(source), params))
         return {
-            "plugin": self.plugin, "baseline_sha256": "unchanged", "over_full_scale_fraction": 0,
+            "plugin": self.plugin, "baseline_sha256": self.baseline_hash, "over_full_scale_fraction": 0,
             "input": {"path": str(source)}, "applied_parameters": params, "output": str(output),
         }
 
@@ -113,6 +114,10 @@ class MatchTests(unittest.TestCase):
         })
         replay = self._process(self.signal, read_preset(first / "best_preset.json"))
         np.testing.assert_array_equal(replay.samples, read_wav(first / "best_tone.wav").samples)
+        preset = json.loads((first / "best_preset.json").read_text())
+        self.assertEqual(preset["schema_version"], 2)
+        self.assertEqual(preset["render_context"]["baseline_sha256"], self.baseline_hash)
+        self.assertEqual(preset["render_context"]["plugin"]["identifier"], "mock")
         analysis = json.loads((first / "analysis.json").read_text())
         self.assertEqual(analysis["best"]["comparison"]["loss"], report["best_loss"])
 

@@ -2,15 +2,16 @@
 from __future__ import annotations
 
 import json
+from hashlib import file_digest
 from math import isfinite
 import os
 from pathlib import Path
-from shutil import copyfileobj
+from shutil import copyfile, copyfileobj
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from .model import VstError, read_preset
+from .model import VstError, read_preset_settings
 
 DEFAULT_TIMEOUT = 60.0
 
@@ -104,21 +105,45 @@ def render_vst(
     dual_mono: bool = False,
 ) -> dict:
     plugin = validate_vst_path(vst)
-    native_preset = str(validate_initial_preset(initial_preset)) if initial_preset is not None else None
     if output.suffix.lower() != ".wav" or output.resolve().is_relative_to(plugin):
         raise VstError("invalid_output_path", "Choose a WAV output path outside the VST3 bundle.")
     if output.exists() or output.is_symlink():
         raise VstError("output_exists", f"Output already exists: {output}")
+    settings = read_preset_settings(preset)
+    context = settings.render_context
+    if context is not None:
+        if context.initial_preset is not None and initial_preset is None:
+            initial_preset = Path(context.initial_preset["path"])
+        if context.initial_preset is None and initial_preset is not None:
+            raise VstError("preset_context_mismatch", "The match preset used the plugin's default state.")
+        if dual_mono and not context.dual_mono:
+            raise VstError("preset_context_mismatch", "The match preset did not use dual-mono input.")
+        dual_mono = context.dual_mono
+        if plugin_name is None:
+            plugin_name = context.plugin_name
+    native_preset = str(validate_initial_preset(initial_preset)) if initial_preset is not None else None
     request = {
         "command": "dry-run" if dry_run else "render",
         "vst": str(plugin), "plugin_name": plugin_name, "input": str(input_path.absolute()),
-        "raw_parameters": read_preset(preset), "initial_preset": native_preset,
+        "raw_parameters": settings.raw_parameters, "initial_preset": native_preset,
         "dual_mono": dual_mono,
     }
     with TemporaryDirectory(prefix="tonematch-vst-") as directory:
         workdir = Path(directory)
+        if context is not None and context.initial_preset is not None:
+            snapshot = workdir / "initial.vstpreset"
+            copyfile(initial_preset, snapshot)
+            with snapshot.open("rb") as stream:
+                if file_digest(stream, "sha256").hexdigest() != context.initial_preset["sha256"]:
+                    raise VstError("preset_context_mismatch", "The initial .vstpreset differs from the match run.")
+            request["initial_preset"] = str(snapshot)
         result = _run_worker(request, workdir, timeout)
         if not dry_run:
+            if context is not None and (
+                any(result["plugin"].get(key) != value for key, value in context.plugin.items())
+                or result["baseline_sha256"] != context.baseline_sha256
+            ):
+                raise VstError("preset_context_mismatch", "Plugin identity or initial state differs from the match run.")
             staged = workdir / "render.wav"
             if not staged.is_file() or staged.stat().st_size == 0:
                 raise VstError("worker_protocol", "VST worker produced no output WAV.")
@@ -134,4 +159,4 @@ def render_vst(
                 except BaseException:
                     output.unlink(missing_ok=True)
                     raise
-        return {**result, "output": str(output.absolute())}
+        return {**result, "initial_preset": native_preset, "output": str(output.absolute())}

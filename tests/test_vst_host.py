@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from contextlib import redirect_stderr, redirect_stdout
+from hashlib import sha256
 import importlib.util
 import io
 import json
@@ -118,6 +119,41 @@ class HostTests(unittest.TestCase):
                     render_vst(self.plugin, self.preset, self.preset, output)
                 self.assertEqual(error.exception.code, code)
         self.assertEqual(self.output.read_bytes(), b"existing")
+
+    def test_match_preset_restores_options_and_rejects_mismatching_state(self) -> None:
+        native = self.root / "amp.vstpreset"
+        native.write_bytes(b"native state")
+        context = {
+            "plugin": {"identifier": "effect-1", "version": "2", "pedalboard_version": "test"},
+            "baseline_sha256": "1" * 64,
+            "initial_preset": {"path": str(native), "sha256": sha256(b"native state").hexdigest()},
+            "plugin_name": "Amp", "dual_mono": True,
+        }
+        self.preset.write_text(json.dumps({
+            "schema_version": 2, "raw_parameters": {"gain": 0.5},
+            "applied_parameters": {"gain": {"raw": 0.5, "display": "50%"}},
+            "render_context": context,
+        }))
+
+        def fake_worker(request, workdir, timeout):
+            self.assertTrue(request["dual_mono"])
+            self.assertEqual(request["plugin_name"], "Amp")
+            snapshot = Path(request["initial_preset"])
+            self.assertNotEqual(snapshot, native)
+            self.assertEqual(snapshot.read_bytes(), b"native state")
+            (workdir / "render.wav").write_bytes(b"worker staging")
+            return {"plugin": context["plugin"], "baseline_sha256": "0" * 64}
+
+        with patch("tonematch.vst.host._run_worker", side_effect=fake_worker) as run:
+            with self.assertRaises(VstError) as error:
+                render_vst(self.plugin, self.preset, self.preset, self.output)
+            self.assertEqual(error.exception.code, "preset_context_mismatch")
+            self.assertFalse(self.output.exists())
+            native.write_bytes(b"changed preset bytes")
+            with self.assertRaises(VstError) as error:
+                render_vst(self.plugin, self.preset, self.preset, self.output)
+            self.assertEqual(error.exception.code, "preset_context_mismatch")
+            self.assertEqual(run.call_count, 1)
 
 
 class GainParameter:

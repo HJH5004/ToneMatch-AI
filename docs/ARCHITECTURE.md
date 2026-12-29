@@ -90,4 +90,7 @@ FeatureSet은 고정된 설정 및 집계 방식으로 비교한다.
 | baseline.wav | 초기 설정으로 DI 렌더 |
 | best_tone.wav | 최저 loss의 유효 렌더 |
 | best_preset.json | 버전, 플러그인 ID와 raw/표시 단위, 승인된 설정, 필요한 baseline 상태 |
-JSON은 native VST preset 파일이 아니다. 재적용 시 같은 플러그인/버전과 상태가 필요할 수 있다.
+
+`best_preset.json` schema 2는 raw 제안값과 플러그인 적용 후 읽은 값, 플러그인·호스트 버전 및 초기 상태의 SHA-256을 보관한다. `render`는 기록된 채널 옵션을 사용하며, 렌더한 플러그인과 초기 상태가 달라졌으면 최종 WAV를 저장하기 전에 실패를 반환한다. `--dry-run`에서는 파일과 초기 프리셋 SHA-256까지 확인한다. 기존 schema 1 raw JSON도 렌더에 계속 사용할 수 있다.
+
+`prepare-listening`은 실행 기록에 있는 레퍼런스 SHA-256을 확인하고, 레퍼런스·baseline·best를 공통 RMS로 낮춘다. 모든 출력의 샘플 피크가 −1 dBFS 이하가 되도록 공통 RMS를 결정하며 샘플레이트, 채널, 길이는 유지한다. seed로 A/B를 배정하고 매핑과 gain은 `listening.json`에 기록한다.

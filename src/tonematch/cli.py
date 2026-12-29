@@ -37,6 +37,12 @@ def build_parser() -> argparse.ArgumentParser:
     compare.add_argument("--candidate", type=Path, required=True)
     compare.add_argument("--output", type=Path, required=True)
 
+    listening = commands.add_parser("prepare-listening", help="Export level-matched files for a blind comparison.")
+    listening.add_argument("--reference", type=Path, required=True)
+    listening.add_argument("--run", type=Path, required=True, help="Existing match output directory.")
+    listening.add_argument("--output", type=Path, required=True, help="New directory for listening files.")
+    listening.add_argument("--seed", type=int, default=42, help="Seed used to assign the A and B labels.")
+
     inspect = commands.add_parser("inspect-vst", help="List an installed VST3 effect's parameters.")
     render = commands.add_parser("render", help="Render a WAV through one installed VST3 effect.")
     match = commands.add_parser("match", help="Search for a VST3 setting that matches a reference WAV.")
@@ -200,5 +206,19 @@ def main(argv: list[str] | None = None) -> int:
             "output": str(args.output.absolute()),
             "effects": {item["key"]: item["effect"] for item in report["parameters"]},
         }, indent=2, allow_nan=False))
+        return 0
+    if args.command == "prepare-listening":
+        try:
+            from .pipeline.listening import prepare_listening
+
+            prepare_listening(args.reference, args.run, args.output, seed=args.seed)
+        except ImportError as exc:
+            print(f'Listening dependencies could not be imported. Install ".[analysis]": {exc}',
+                  file=sys.stderr)
+            return 1
+        except (OSError, ValueError) as exc:
+            print(f"Listening export failed: {exc}", file=sys.stderr)
+            return 1
+        print(args.output.absolute())
         return 0
     raise AssertionError(f"Unexpected command: {args.command}")

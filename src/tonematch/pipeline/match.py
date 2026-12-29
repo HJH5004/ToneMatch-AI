@@ -233,7 +233,20 @@ def match_tone(
             try:
                 if best is not None:
                     (scratch / "best.wav").replace(output / "best_tone.wav")
-                    _write_json(output / "best_preset.json", _preset(best.raw_parameters))
+                    _write_json(output / "best_preset.json", {
+                        "schema_version": 2,
+                        "raw_parameters": best.raw_parameters,
+                        "applied_parameters": best.render["applied_parameters"],
+                        "render_context": {
+                            "plugin": {key: best.render["plugin"][key] for key in (
+                                "identifier", "version", "pedalboard_version",
+                            )},
+                            "baseline_sha256": best.render["baseline_sha256"],
+                            "initial_preset": report.get("initial_preset"),
+                            "plugin_name": plugin_name,
+                            "dual_mono": dual_mono,
+                        },
+                    })
                     report["best_trial"] = best.index
                 _write_json(output / "analysis.json", {
                     "schema_version": 1,

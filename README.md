@@ -79,9 +79,17 @@ $helix = 'C:\Program Files\Common Files\VST3\Line 6\Helix Native (x64).vst3'
 .\.venv\Scripts\python.exe -m tonematch match --reference samples\reference.wav --input samples\guitar_di.wav --vst $helix --initial-preset presets\helix.vstpreset --dual-mono --search configs\search.example.json --trials 100 --seed 42 --output outputs\run-001
 ```
 
-결과는 새 디렉터리에 `baseline.wav`, `best_tone.wav`, `best_preset.json`, `trials.csv`, `analysis.json`, `run.json`으로 저장된다. `best_preset.json`은 동일한 `--initial-preset`과 채널 옵션을 사용해 `render`에 다시 적용할 수 있다. `--trials`에는 최초 baseline 렌더 1회가 포함된다.
+결과는 새 디렉터리에 `baseline.wav`, `best_tone.wav`, `best_preset.json`, `trials.csv`, `analysis.json`, `run.json`으로 저장된다. 새 `best_preset.json`은 적용된 raw·표시값과 플러그인 식별자, 버전, 초기 상태 해시, 채널 옵션을 포함한다. `render`가 이 정보를 읽어 원래 초기 프리셋과 채널 옵션을 적용하고, 초기 프리셋을 옮겼다면 `--initial-preset`에 새 경로를 지정해 내용 해시를 확인한다. 기존 schema 1 프리셋은 초기 프리셋과 채널 옵션을 명시해 재적용한다. `--trials`에는 최초 baseline 렌더 1회가 포함된다.
 
 Helix Native가 노출하는 노브는 프리셋에서 할당한 항목에 따라 소리에 영향을 준다. `probe-vst`의 `no_change`는 현재 입력, 초기 상태, 검사 범위의 양 끝에서 파형이 같았다는 뜻이다. `.hlx` 프리셋은 먼저 Helix Native에서 연 뒤, VST3 호스트에서 해당 인스턴스의 상태를 `.vstpreset`으로 저장한다.
+
+## 레벨을 맞춘 A/B 청취
+
+```powershell
+.\.venv\Scripts\python.exe -m tonematch prepare-listening --reference samples\reference.wav --run outputs\run-001 --output outputs\listen-001
+```
+
+`reference.wav`, `A.wav`, `B.wav`를 같은 재생 레벨로 듣고 레퍼런스에 가까운 쪽이나 차이를 판단하기 어려운 경우를 기록한다. 그 뒤 `listening.json`에서 A/B가 baseline과 best 중 어느 쪽인지 확인한다. 출력은 원래 렌더와 WAV를 보존한 별도 복사본이다.
 
 ## 문서
 - [프로젝트 개발 규칙](AGENTS.md)
